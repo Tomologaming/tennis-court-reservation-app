@@ -1,0 +1,63 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: tennis_db
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: tennis_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    container_name: tennis_backend
+    environment:
+      DATABASE_URL: "postgresql://user:password@db:5432/tennis_db"
+      JWT_SECRET: "your-super-secret-jwt-key-change-this-in-production"
+      PORT: 5000
+      NODE_ENV: "development"
+      SMTP_HOST: "smtp.gmail.com"
+      SMTP_PORT: "587"
+      SMTP_USER: "your-email@gmail.com"
+      SMTP_PASSWORD: "your-app-password"
+      SMTP_FROM: "noreply@tennis-app.com"
+      WEATHER_API_KEY: "your-openweathermap-api-key"
+      WEATHER_CITY: "Berlin"
+      WEATHER_LAT: "52.52"
+      WEATHER_LON: "13.405"
+    ports:
+      - "5000:5000"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./backend/src:/app/src
+
+  frontend:
+    build: ./frontend
+    container_name: tennis_frontend
+    ports:
+      - "3000:3000"
+    environment:
+      REACT_APP_API_URL: "http://localhost:5000/api"
+    depends_on:
+      - backend
+    volumes:
+      - ./frontend/src:/app/src
+
+volumes:
+  postgres_data:
+
+networks:
+  default:
+    name: tennis_network
